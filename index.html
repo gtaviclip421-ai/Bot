@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pop Text Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#00b140">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--card:#fff;--fg:#1a1a1a;--bd:#d9d9d4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#232323;--fg:#f2f2f2;--bd:#3a3a3a}}
+:root[data-theme="dark"]{--card:#232323;--fg:#f2f2f2;--bd:#3a3a3a}
+html,body{height:100%;margin:0;overflow:hidden;background:#00b140;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Mukta",sans-serif}
+body.vid,html:has(body.vid){background:#000}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;object-fit:contain}
+.bar{position:fixed;top:0;left:0;right:0;display:flex;gap:6px;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px 0;z-index:5}
+.bar button{width:40px;height:40px;border-radius:50%;border:0;font-size:17px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+.bar button.rec{background:#d92d20}
+.sheet{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);left:10px;right:10px;max-width:480px;margin:0 auto;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:14px;padding:12px;z-index:6;display:flex;flex-direction:column;gap:10px;max-height:72vh;overflow:auto;font-size:14px;line-height:1.5}
+.sheet[hidden]{display:none}
+.sheet p,.sheet ol{margin:0;font-size:13px;opacity:.85}.sheet ol{padding-left:18px}
+.sheet h4{margin:4px 0 0;font-size:14px}
+textarea,input[type=text],input[type=number],select{box-sizing:border-box;padding:9px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--fg);font:15px system-ui,"Mukta",sans-serif}
+textarea{width:100%;min-height:110px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
+.row label{display:flex;align-items:center;gap:6px}
+.row label.g{flex:1;min-width:140px;justify-content:space-between}
+input[type=range]{flex:1;min-width:80px}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:34vh;overflow:auto}
+.list button,.opts button,.btn{border:1px solid var(--bd);border-radius:10px;padding:10px 6px;background:transparent;color:var(--fg);font-size:14px;cursor:pointer}
+.list button.sel,.opts button.sel,.btn.p{background:#2f6feb;color:#fff;border-color:#2f6feb}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.srow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border:1px solid var(--bd);border-radius:10px;padding:8px;font-size:12px}
+#toast{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;z-index:7;display:none;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="bar">
+  <button id="bT" title="Text">✏️</button><button id="bF" title="Font">🔤</button><button id="bA" title="Animation">✨</button>
+  <button id="bV" title="Video">🎞️</button><button id="bS" title="Sound">🔊</button><button id="bR" title="Record">⏺</button><button id="bH" title="Help">ℹ️</button>
+</div>
+
+<div class="sheet" id="pT" hidden>
+  <p>हर लाइन = एक पॉपअप। सिर्फ़ एक लाइन लिखो तो 2-2 शब्दों में बँट जाएगी।</p>
+  <textarea id="txt">Welcome back
+to another
+Minecraft survival
+gameplay video!
+Our survival series
+is going on
+In this video
+find iron
+find lava
+and if possible,
+find a village!</textarea>
+  <div class="row"><label class="g">हर लाइन का टाइम <span><b id="gv">700</b> ms</span></label><input type="range" id="spd" min="300" max="2500" step="50" value="700"></div>
+  <div class="row"><label class="g">शुरू होने का टाइम <span><b id="sv">0</b> सेकंड</span></label><input type="range" id="st" min="0" max="60" step="0.5" value="0"></div>
+  <div class="row"><label><input type="checkbox" id="loop" checked> लूप</label><span id="tot"></span></div>
+  <h4>🤖 वॉइस से ऑटो कैप्शन</h4>
+  <p>पहले 🎞️ से वीडियो चुनो। यह फ़ोन पर ही चलता है, पहली बार मॉडल डाउनलोड होता है (इंटरनेट चाहिए)।</p>
+  <div class="row"><label>मॉडल <select id="wm"><option value="tiny">Tiny (~40MB, तेज़)</option><option value="base" selected>Base (~75MB)</option><option value="small">Small (~250MB, सबसे सही)</option></select></label>
+  <label>भाषा <select id="wl"><option value="">ऑटो</option><option value="hindi">हिंदी</option><option value="english">English</option></select></label></div>
+  <div class="row"><button class="btn p" id="wgo">आवाज़ से कैप्शन बनाओ</button><button class="btn" id="wsrt">SRT सेव करो</button></div>
+  <p id="wst"></p>
+  <h4>ऑटो कैप्शन (SRT / VTT फ़ाइल)</h4>
+  <input type="file" id="cf" accept=".srt,.vtt,.txt">
+  <div class="row"><label><input type="checkbox" id="cm" checked> कैप्शन मोड</label><label>शब्द प्रति पॉप <select id="cw2"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label><button class="btn" id="ccl">हटाओ</button></div>
+  <p id="cinfo">कोई कैप्शन फ़ाइल नहीं। फ़ाइल कैसे बनाएँ, यह ℹ️ में लिखा है।</p>
+</div>
+
+<div class="sheet" id="pF" hidden>
+  <input type="text" id="fq" placeholder="फ़ॉन्ट खोजो…">
+  <div class="list" id="fl"></div>
+  <h4>कोई भी Google Font जोड़ो</h4>
+  <div class="row"><input type="text" id="cn" placeholder="जैसे: Rubik Bubbles" style="flex:1;min-width:140px">
+    <select id="cw"><option value="400">Regular</option><option value="700">Bold</option><option value="900">Black</option></select>
+    <button class="btn p" id="ca">जोड़ो</button></div>
+  <h4>स्टाइल</h4>
+  <div class="row"><label class="g">साइज़ <span id="zv">100%</span></label><input type="range" id="sz" min="50" max="180" value="100"></div>
+  <div class="row"><label class="g">ऊँचाई <span id="pv">86%</span></label><input type="range" id="ps" min="15" max="92" value="86"></div>
+  <div class="row"><label>टेक्स्ट <input type="color" id="c1" value="#ffffff"></label><label>आउटलाइन <input type="color" id="c2" value="#000000"></label></div>
+</div>
+
+<div class="sheet" id="pA" hidden>
+  <h4>एनिमेशन स्टाइल</h4>
+  <div class="opts" id="al"></div>
+  <div class="row"><label class="g">पॉप की स्पीड <span><b id="pov">600</b> ms</span></label><input type="range" id="po" min="250" max="1200" step="50" value="600"></div>
+  <p>पुरानी लाइन नई लाइन आते ही ऊपर जाकर तुरंत गायब हो जाती है।</p>
+</div>
+
+<div class="sheet" id="pV" hidden>
+  <p>वीडियो चुनो, टेक्स्ट सीधे उस पर लग जाएगा। सब कुछ तुम्हारे फ़ोन पर होता है, कोई API या अपलोड नहीं।</p>
+  <input type="file" id="vf" accept="video/*">
+  <div class="row"><button class="btn" id="vx">वीडियो हटाओ</button></div>
+  <p>⏺ दबाने पर वीडियो असली स्पीड पर चलकर टेक्स्ट के साथ रिकॉर्ड होता है। 1 मिनट का वीडियो = करीब 1 मिनट। तब तक स्क्रीन ऑन रखो और दूसरे ऐप मत खोलो। लंबे वीडियो (कई मिनट) के लिए ℹ️ वाला CapCut तरीका चुनो, वह सबसे तेज़ है।</p>
+</div>
+
+<div class="sheet" id="pS" hidden>
+  <h4>हर लाइन पर साउंड</h4>
+  <div class="row"><select id="sa"></select><label class="g">वॉल्यूम <input type="range" id="av" min="0" max="1" step=".05" value=".8"></label></div>
+  <h4>अपने साउंड (जितने चाहो उतने)</h4>
+  <input type="file" id="sf" accept="audio/*" multiple>
+  <h4>शब्द पर साउंड</h4>
+  <p>कैप्शन में यह शब्द आते ही चुना हुआ साउंड बजेगा।</p>
+  <div id="kl" style="display:flex;flex-direction:column;gap:6px"></div>
+  <button class="btn" id="kadd">+ शब्द जोड़ो</button>
+  <h4>टाइमलाइन साउंड (अनलिमिटेड)</h4>
+  <div id="sl" style="display:flex;flex-direction:column;gap:6px"></div>
+  <button class="btn p" id="sadd">+ साउंड जोड़ो</button>
+  <p>टाइम = वीडियो (या टेक्स्ट क्लिप) के कितने सेकंड पर बजे। सारे साउंड ⏺ से सेव हुए वीडियो में मिक्स हो जाते हैं।</p>
+</div>
+<div class="sheet" id="pH" hidden>
+  <h4>तरीका 1: इसी पेज में वीडियो पर टेक्स्ट</h4>
+  <ol><li>🎞️ से वीडियो चुनो।</li><li>✏️, 🔤, ✨ से टेक्स्ट, फ़ॉन्ट और एनिमेशन सेट करो। ✏️ में &quot;शुरू होने का टाइम&quot; से तय करो कि टेक्स्ट वीडियो के कितने सेकंड पर आए।</li><li>⏺ दबाओ, पूरा वीडियो चलेगा और खत्म होने पर सेव का ऑप्शन आएगा।</li></ol>
+  <h4>ऑटो कैप्शन फ़ाइल कैसे बनाएँ</h4>
+  <ol><li>YouTube Studio में वीडियो प्राइवेट अपलोड करो, ऑटो सबटाइटल (हिंदी/अंग्रेज़ी) बनने दो और .srt डाउनलोड करो। या CapCut में Auto captions चलाकर कैप्शन एक्सपोर्ट करो।</li><li>✏️ में वह फ़ाइल चुनो। हर कैप्शन अपने सही टाइम पर तुम्हारे फ़ॉन्ट और एनिमेशन के साथ आएगा।</li></ol>
+  <h4>तरीका 2: CapCut में मर्ज (बेहतर क्वालिटी)</h4>
+  <ol><li>वीडियो हटाकर ⏺ से हरे बैकग्राउंड वाला टेक्स्ट क्लिप सेव करो।</li><li>CapCut में मेन वीडियो डालो। Overlay → Add overlay से हरा क्लिप जोड़ो।</li><li>हरे क्लिप पर Cutout → Chroma key → हरा रंग चुनो, Intensity और Shadow बढ़ाओ।</li><li>क्लिप को सही जगह खिसकाओ, और ज़रूरत हो तो साइज़ बदलो।</li></ol>
+  <p>🔊 से साउंड इफ़ेक्ट जोड़ो, वे वीडियो में मिक्स होकर सेव होंगे।</p>
+</div>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),cx=cv.getContext('2d');
+const FONTS=("Luckiest Guy,Bangers,Bebas Neue,Anton,Permanent Marker,Press Start 2P,Black Ops One,Bungee,Fredoka:700,Lilita One,Titan One,Russo One,Righteous,Paytone One,Chango,Oi,Rubik Mono One,Passion One,Squada One,Orbitron:900,Audiowide,Monoton,Creepster,Faster One,Special Elite,Pacifico,Lobster,Shrikhand,Sigmar One,Bowlby One,Archivo Black,Alfa Slab One,Fugaz One,Staatliches,Carter One,Gloria Hallelujah,Rubik Glitch,Changa One,Knewave,Mukta:800,Hind:700,Baloo 2:800,Poppins:800,Teko:700,Rajdhani:700,Kalam:700,Noto Sans Devanagari:800,Yatra One,Rozha One,Anek Devanagari:800,Khand:700,Eczar:800,Palanquin Dark:700,Laila:700,Modak,Bungee Inline,Bungee Shade,Rubik Bubbles,Rubik Wet Paint,Rubik Spray Paint,Rubik Burned,Nosifer,Butcherman,Eater,Metal Mania,Pirata One,Frijole,Chicle,Coiny,Dela Gothic One,Climate Crisis,Londrina Solid:900,Kanit:900,Black Han Sans,Saira Stencil One,Stalinist One,Zen Dots,Racing Sans One,Gluten:900,Fascinate Inline,Rampart One,Bungee Spice,Sigmar,Spicy Rice,Shojumaru,Kablammo,Barriecito,Ribeye Marrow,Vampiro One,Lemon,Slackey,Henny Penny,Mystery Quest,New Rocker,Wallpoet,Gugi").split(",").map(s=>{const[n,w]=s.split(":");return{n,w:+w||400}});
+const S={fi:0,style:'spring'};let T0=performance.now(),recording=false,dl=null,lines=[],vOn=false,ac,srcN,dest,bus;
+const v=document.createElement('video');v.playsInline=true;v.loop=true;v.muted=true;
+try{claude.use("downloads").then(d=>{dl=d}).catch(()=>{});}catch(e){}
+const num=id=>+$(id).value;
+function toast(m,ms){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);if(ms)toast.h=setTimeout(()=>t.style.display='none',ms);}
+function fit(){if(vOn)return;const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);}
+addEventListener('resize',fit);fit();
+function parse(){const t=$('txt').value.trim();if(!t)return[];let l=t.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  if(l.length===1){const w=l[0].split(/\s+/);l=[];for(let i=0;i<w.length;i+=2)l.push(w.slice(i,i+2).join(' '));}return l;}
+const total=()=>lines.length?lines[lines.length-1].e+450:0;
+let vFile=null,KW=[],CUES=[];const capOn=()=>CUES.length&&$('cm').checked;
+function build(){const g=num('spd'),m=parse();
+  if(capOn()){const k=+$('cw2').value,out=[];
+    CUES.forEach(c=>{
+      if(c.w){for(let i=0;i<c.w.length;i+=k){const ws=c.w.slice(i,i+k);out.push({x:ws.map(w=>w.x).join(' '),s:ws[0].s,e:ws[ws.length-1].e});}return;}
+      const w=c.x.split(/\s+/).filter(Boolean),ch=[];for(let i=0;i<w.length;i+=k)ch.push(w.slice(i,i+k).join(' '));
+      const d=(c.e-c.s)/Math.max(ch.length,1);ch.forEach((x,i)=>out.push({x,s:c.s+i*d,e:c.s+(i+1)*d}));});
+    for(let i=0;i<out.length-1;i++)if(out[i+1].s-out[i].e<400)out[i].e=out[i+1].s;
+    return out;}
+  return m.map((x,i)=>({x,s:i*g,e:i<m.length-1?(i+1)*g:m.length*g+900}));}
+const TT=/(?:(\d+):)?(\d\d):(\d\d)[,.](\d{1,3})/g;
+function parseSub(t){const out=[];t.replace(/\r/g,'').split(/\n\s*\n/).forEach(bl=>{const ls=bl.split('\n'),i=ls.findIndex(l=>l.includes('-->'));if(i<0)return;
+  const ts=[...ls[i].matchAll(TT)].map(m=>((Number(m[1])||0)*3600+Number(m[2])*60+Number(m[3]))*1000+Number(m[4].padEnd(3,'0')));if(ts.length<2)return;
+  const x=ls.slice(i+1).join(' ').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();if(x)out.push({s:ts[0],e:ts[1],x});});return out;}
+function info(){$('gv').textContent=$('spd').value;$('sv').textContent=$('st').value;$('pov').textContent=$('po').value;$('zv').textContent=$('sz').value+'%';$('pv').textContent=$('ps').value+'%';
+  $('tot').textContent='कुल '+(total()/1000).toFixed(1)+' सेकंड';}
+function restart(){lines=build();T0=performance.now();info();fired.clear();lastLine=-1;if(vOn){v.currentTime=0;v.play().catch(()=>{});}}
+const eob=p=>{const q=p-1;return 1+2.9*q*q*q+1.9*q*q},eoc=p=>1-Math.pow(1-p,3);
+const bn=p=>{const n=7.5625,d=2.75;if(p<1/d)return n*p*p;if(p<2/d){p-=1.5/d;return n*p*p+.75}if(p<2.5/d){p-=2.25/d;return n*p*p+.9375}p-=2.625/d;return n*p*p+.984375};
+const ST={spring:p=>[.55+.45*eob(p),(1-eob(p))*1.8],slide:p=>[1,(1-eoc(p))*1.8],zoom:p=>[.2+.8*eob(p),0],drop:p=>[1,-(1-eob(p))*3.2],fade:p=>[1,.35*(1-eoc(p))],
+ bounce:p=>[1,(1-bn(p))*2.2],flip:p=>[1,0,0,Math.max(eob(p),0)],rotate:p=>[.5+.5*eob(p),(1-eoc(p))*.8,(1-eob(p))*-.5],shake:p=>[1,0,0,1,Math.sin(p*40)*(1-p)*.35],typewriter:p=>[1,0]};
+const NAMES={spring:'स्प्रिंग पॉप',slide:'नीचे से स्लाइड',zoom:'ज़ूम',drop:'ऊपर से गिरना',fade:'फ़ेड',bounce:'उछलकर बैठना',flip:'फ़्लिप',rotate:'घूमकर आना',shake:'हिलना',typewriter:'टाइपराइटर'};
+function draw(t){
+  const W=cv.width,H=cv.height,f=FONTS[S.fi],n=lines.length,g=num('spd'),pop=num('po');
+  if(vOn&&v.readyState>1)cx.drawImage(v,0,0,W,H);else{cx.fillStyle='#00b140';cx.fillRect(0,0,W,H);}
+  const base=Math.min(W*.09,H*.13)*num('sz')/100;
+  lines.forEach((L,k)=>{
+    const a=t-L.s;if(a<0)return;
+    let up=0,alpha=1,dn=0;
+    const ns=k<n-1?lines[k+1].s:1e12,xs=Math.min(ns,L.e),b=t-xs;
+    if(b>=0){if(ns<=L.e+30){const u=Math.min(b/160,1);if(u>=1)return;up=u;alpha=1-u;}else{const c=Math.min(b/350,1);if(c>=1)return;dn=c;alpha=1-c;}}
+    let[sc,off,rot=0,sy=1,dx=0]=ST[S.style](Math.min(a/pop,1));alpha*=Math.min(a/(S.style==='fade'?pop:120),1);
+    off+=dn*2.2;sc*=1-.15*dn;
+    const s=L.x.toUpperCase();cx.font=`${f.w} ${base}px "${f.n}",Mukta,"Noto Sans Devanagari",sans-serif`;
+    const wd=cx.measureText(s).width,em=wd>W*.92?base*W*.92/wd:base;
+    cx.font=`${f.w} ${em}px "${f.n}",Mukta,"Noto Sans Devanagari",sans-serif`;
+    cx.save();cx.globalAlpha=Math.max(alpha,0);cx.translate(W/2+dx*em,H*num('ps')/100+(off-up*1.15)*em);cx.rotate(rot);cx.scale(sc,Math.max(sc*sy,.001));
+    let ds=s,ax=0;cx.textAlign='center';
+    if(S.style==='typewriter'){ds=s.slice(0,Math.ceil(s.length*Math.min(a/pop,1)));cx.textAlign='left';ax=-(wd*em/base)/2;}
+    cx.lineJoin='round';cx.strokeStyle=$('c2').value;cx.lineWidth=em*.16;
+    cx.strokeText(ds,ax,em*.07);cx.strokeText(ds,ax,0);cx.fillStyle=$('c1').value;cx.fillText(ds,ax,0);cx.restore();
+  });
+}
+function tick(){
+  const abs=vOn?v.currentTime*1000:performance.now()-T0,t=abs-(vOn&&!capOn()?num('st')*1000:0);
+  draw(t);fireSfx(abs,t);
+  if(!vOn&&!recording&&t>total()+600&&$('loop').checked)restart();
+  requestAnimationFrame(tick);
+}
+const LIB={};let SI=[],fired=new Set(),lastAbs=0,lastLine=-1;
+function route(rec){const o=rec?dest:ac.destination;try{srcN.disconnect();}catch(e){}try{bus.disconnect();}catch(e){}srcN.connect(o);bus.connect(o);}
+function getAC(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();srcN=ac.createMediaElementSource(v);dest=ac.createMediaStreamDestination();bus=ac.createGain();route(false);}return ac;}
+function tn(t,type,f0,f1,dur,vol,dl=0){const o=ac.createOscillator(),g=ac.createGain(),s=t+dl;o.type=type;o.frequency.setValueAtTime(f0,s);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,s+dur);
+  g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(Math.max(vol,.0002),s+.01);g.gain.exponentialRampToValueAtTime(.0001,s+dur);o.connect(g).connect(bus);o.start(s);o.stop(s+dur+.05);}
+function ns(t,dur,vol,f0,f1,dl=0){const b=ac.createBuffer(1,Math.ceil(ac.sampleRate*dur),ac.sampleRate),d=b.getChannelData(0),s=t+dl;for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const sr=ac.createBufferSource();sr.buffer=b;const fl=ac.createBiquadFilter();fl.type='bandpass';fl.frequency.setValueAtTime(f0,s);fl.frequency.exponentialRampToValueAtTime(f1,s+dur);
+  const g=ac.createGain();g.gain.setValueAtTime(Math.max(vol,.0002),s);g.gain.exponentialRampToValueAtTime(.0001,s+dur);sr.connect(fl).connect(g).connect(bus);sr.start(s);}
+const SFX={'Pop':(t,v)=>tn(t,'sine',700,180,.12,v),'Whoosh':(t,v)=>ns(t,.45,v*1.2,300,3000),'Swoosh':(t,v)=>ns(t,.25,v,2500,500),'Ding':(t,v)=>{tn(t,'sine',1320,1320,.7,v*.7);tn(t,'sine',1980,1980,.5,v*.3)},
+ 'Click':(t,v)=>ns(t,.04,v,3000,3000),'Boing':(t,v)=>tn(t,'sine',180,700,.35,v),'Laser':(t,v)=>tn(t,'sawtooth',1800,150,.25,v*.6),'Coin':(t,v)=>{tn(t,'square',988,988,.08,v*.4);tn(t,'square',1319,1319,.35,v*.4,.08)},
+ 'Bass hit':(t,v)=>{tn(t,'sine',140,35,.6,v*1.2);ns(t,.15,v*.6,400,100)},'Punch':(t,v)=>{tn(t,'sine',200,50,.2,v*1.2);ns(t,.08,v*.8,1500,300)},'Buzz':(t,v)=>tn(t,'square',110,100,.35,v*.5),
+ 'Error':(t,v)=>{tn(t,'square',200,200,.12,v*.4);tn(t,'square',150,150,.2,v*.4,.14)},'Riser':(t,v)=>{tn(t,'sawtooth',150,2400,1.2,v*.5);ns(t,1.2,v*.4,200,5000)},
+ 'Sparkle':(t,v)=>{for(let i=0;i<6;i++)tn(t,'sine',1800+i*420,1800+i*420,.25,v*.3,i*.05)},'Shutter':(t,v)=>{ns(t,.05,v,4000,2000);ns(t,.07,v,3000,1500,.08)},
+ 'Bubble':(t,v)=>tn(t,'sine',300,1000,.14,v),'Typewriter':(t,v)=>{for(let i=0;i<4;i++)ns(t,.03,v*.8,2500,2500,i*.07)},'Level up':(t,v)=>{[523,659,784,1047].forEach((f,i)=>tn(t,'square',f,f,.15,v*.35,i*.09))}};
+function play(name,vol=.8){getAC();const t0=ac.currentTime+.01,b=LIB[name];
+  if(b){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=vol;s.connect(g).connect(bus);s.start(t0);return;}
+  const f=SFX[name];if(f)f(t0,vol);}
+function fireSfx(abs,t){
+  if(abs<lastAbs-300){fired.clear();lastLine=-1;}lastAbs=abs;
+  if(!ac||ac.state!=='running')return;
+  const au=$('sa').value;
+  {let k=-1;for(let i=0;i<lines.length;i++)if(t>=lines[i].s)k=i;
+   if(k>lastLine){if(k>=0&&t<lines[k].s+500){if(au&&au!=='—')play(au,num('av'));const lx=lines[k].x.toLowerCase();KW.forEach(r=>{if(r.k&&lx.includes(r.k.toLowerCase()))play(r.s,r.v);});}lastLine=k;}}
+  SI.forEach(it=>{if(!fired.has(it)&&abs>=it.t*1000&&abs<it.t*1000+1200){fired.add(it);play(it.s,it.v);}});}
+function fillSel(sel,cur,none){sel.innerHTML='';(none?['—']:[]).concat(Object.keys(SFX),Object.keys(LIB)).forEach(n=>{const o=document.createElement('option');o.textContent=n;if(n===cur)o.selected=true;sel.appendChild(o);});}
+fillSel($('sa'),'—',true);
+function addRow(){const it={s:'Pop',t:0,v:.8};SI.push(it);const r=document.createElement('div');r.className='srow';
+  const sel=document.createElement('select');fillSel(sel,it.s);sel.onchange=()=>{it.s=sel.value;fired.clear();};
+  const t=document.createElement('input');t.type='number';t.step='.1';t.min='0';t.value=0;t.style.width='64px';t.oninput=()=>{it.t=+t.value||0;fired.clear();};
+  const lb=document.createElement('span');lb.textContent='सेकंड';
+  const vv=document.createElement('input');vv.type='range';vv.min='0';vv.max='1';vv.step='.05';vv.value=.8;vv.style.maxWidth='80px';vv.oninput=()=>{it.v=+vv.value;};
+  const pl=document.createElement('button');pl.className='btn';pl.textContent='▶';pl.onclick=()=>{getAC();ac.resume();play(it.s,it.v);};
+  const x=document.createElement('button');x.className='btn';x.textContent='✕';x.onclick=()=>{SI=SI.filter(z=>z!==it);r.remove();};
+  r.append(sel,t,lb,vv,pl,x);$('sl').appendChild(r);}
+$('sadd').onclick=()=>{getAC();ac.resume();addRow();};
+$('sf').onchange=async e=>{getAC();for(const f of e.target.files){try{LIB[f.name]=await ac.decodeAudioData(await f.arrayBuffer());}catch(er){toast(f.name+' नहीं खुला',3000);}}
+  fillSel($('sa'),$('sa').value,true);$('sl').querySelectorAll('select').forEach((x,i)=>fillSel(x,SI[i].s));$('kl').querySelectorAll('select').forEach((x,i)=>fillSel(x,KW[i].s));toast('साउंड जुड़ गए',2000);};
+document.addEventListener('click',()=>{if(ac&&ac.state==='suspended')ac.resume();});
+let _fb;const FB=()=>_fb||(_fb=Promise.all(['Mukta','Noto Sans Devanagari'].map(n=>new Promise(r=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+n.replace(/ /g,'+')+':wght@800&display=swap';l.onload=r;l.onerror=r;document.head.appendChild(l);}))).then(()=>document.fonts.load('800 40px Mukta','अआक').catch(()=>{})));
+function sample(){return(($('txt').value||'')+' '+CUES.slice(0,500).map(c=>c.x).join(' ')).slice(0,4000)||'A';}
+async function useFont(i,sm){await FB();const f=FONTS[i];
+  if(!f.l){f.l=new Promise(r=>{const l=document.createElement('link');l.rel='stylesheet';
+    l.href='https://fonts.googleapis.com/css2?family='+f.n.replace(/ /g,'+')+(f.w!==400?':wght@'+f.w:'')+'&display=swap';l.onload=r;l.onerror=r;document.head.appendChild(l);});}
+  await f.l;try{const r=await document.fonts.load(`${f.w} 40px "${f.n}"`,sm||sample());return r.length>0;}catch(e){return false;}}
+function renderList(){const q=$('fq').value.toLowerCase(),fl=$('fl');fl.innerHTML='';
+  FONTS.forEach((f,i)=>{if(q&&!f.n.toLowerCase().includes(q))return;const b=document.createElement('button');b.textContent=f.n;if(i===S.fi)b.className='sel';
+    b.onclick=async()=>{toast('फ़ॉन्ट लोड हो रहा है…');if(await useFont(i)){S.fi=i;toast('',1);$('toast').style.display='none';renderList();restart();}else toast('फ़ॉन्ट लोड नहीं हुआ',3000);};fl.appendChild(b);});}
+$('fq').oninput=renderList;renderList();
+$('ca').onclick=async()=>{const n=$('cn').value.trim();if(!n)return;FONTS.push({n,w:+$('cw').value});const i=FONTS.length-1;toast('फ़ॉन्ट खोज रहा हूँ…');
+  if(await useFont(i)){S.fi=i;$('toast').style.display='none';$('cn').value='';renderList();restart();}else{FONTS.pop();toast('यह फ़ॉन्ट Google Fonts में नहीं मिला',3500);}};
+const al=$('al');Object.keys(ST).forEach(k=>{const b=document.createElement('button');b.textContent=NAMES[k];if(k===S.style)b.className='sel';
+  b.onclick=()=>{S.style=k;[...al.children].forEach(x=>x.classList.toggle('sel',x===b));restart();};al.appendChild(b);});
+const P=['pT','pF','pA','pV','pS','pH'];
+function show(id){P.forEach(x=>{$(x).hidden=x!==id||!$(x).hidden;});}
+$('bT').onclick=()=>show('pT');$('bF').onclick=()=>show('pF');$('bA').onclick=()=>show('pA');$('bV').onclick=()=>show('pV');$('bH').onclick=()=>show('pH');$('bS').onclick=()=>{getAC();ac.resume();show('pS');};
+['txt','spd','st','po','sz','ps','c1','c2','cm','cw2'].forEach(id=>$(id).addEventListener('input',()=>{info();if(['txt','spd','st','po','cm','cw2'].includes(id))restart();}));
+$('cf').onchange=async e=>{const f=e.target.files[0];if(!f)return;CUES=parseSub(await f.text());
+  $('cinfo').textContent=CUES.length?CUES.length+' कैप्शन लोड हुए। वीडियो चुनकर रिकॉर्ड करो।':'इस फ़ाइल में कैप्शन नहीं मिले।';restart();};
+$('ccl').onclick=()=>{CUES=[];$('cf').value='';$('cinfo').textContent='कैप्शन हटा दिए';restart();};
+cv.onclick=()=>{P.forEach(x=>$(x).hidden=true);restart();};
+$('vf').onchange=e=>{const f=e.target.files[0];if(!f)return;vFile=f;
+  v.src=URL.createObjectURL(f);
+  v.onloadedmetadata=()=>{const sc=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));cv.width=Math.round(v.videoWidth*sc);cv.height=Math.round(v.videoHeight*sc);
+    vOn=true;document.body.classList.add('vid');
+    getAC();
+    $('st').max=Math.max(60,Math.ceil(v.duration));P.forEach(x=>$(x).hidden=true);restart();toast('वीडियो लग गया। टेक्स्ट अब इस पर दिखेगा।',3000);};
+  v.load();};
+$('vx').onclick=()=>{v.pause();v.removeAttribute('src');v.load();vOn=false;document.body.classList.remove('vid');fit();restart();};
+$('bR').onclick=async()=>{
+  if(recording)return;
+  if(!window.MediaRecorder||!cv.captureStream){toast('इस ब्राउज़र में रिकॉर्डिंग नहीं चलेगी। स्क्रीन रिकॉर्ड करो।',4000);return;}
+  P.forEach(x=>$(x).hidden=true);
+  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+  const ext=mime.startsWith('video/mp4')?'mp4':'webm';
+  await useFont(S.fi);recording=true;$('bR').classList.add('rec');toast('● रिकॉर्डिंग चल रही है…');
+  const stream=cv.captureStream(30);
+  getAC();await ac.resume();route(true);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  if(vOn){v.loop=false;v.muted=false;}
+  const rc=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8e6}:{}),ch=[];
+  rc.ondataavailable=e=>{if(e.data.size)ch.push(e.data);};
+  rc.onstop=async()=>{
+    recording=false;$('bR').classList.remove('rec');
+    route(false);if(vOn){v.muted=true;v.loop=true;}
+    const blob=new Blob(ch,{type:mime||'video/webm'}),name='pop-text.'+ext;
+    if(dl){try{await dl.save({filename:name,data:blob});toast('सेव हो गया ✅',3000);}catch(e){toast(e&&e.code==='declined'?'सेव रद्द हुआ':'डाउनलोड नहीं हो पाया',3000);}}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();toast('डाउनलोड हो रहा है',3000);}
+    restart();
+  };
+  if(vOn){v.currentTime=0;rc.start();v.onended=()=>{v.onended=null;rc.stop();};await v.play();}
+  else{restart();rc.start();setTimeout(()=>rc.stop(),total()+200);}
+};
+function addKw(){const r={k:'',s:'Ding',v:.8};KW.push(r);const d=document.createElement('div');d.className='srow';
+  const i=document.createElement('input');i.type='text';i.placeholder='शब्द (जैसे iron)';i.style.width='120px';i.oninput=()=>{r.k=i.value;};
+  const sel=document.createElement('select');fillSel(sel,r.s);sel.onchange=()=>{r.s=sel.value;};
+  const x=document.createElement('button');x.className='btn';x.textContent='✕';x.onclick=()=>{KW=KW.filter(z=>z!==r);d.remove();};
+  d.append(i,sel,x);$('kl').appendChild(d);}
+$('kadd').onclick=()=>{getAC();ac.resume();addKw();};
+/* ---- Whisper (on-device speech to text) ---- */
+const wst=m=>{$('wst').textContent=m;};
+async function monoAudio(file){
+  const AC=window.AudioContext||window.webkitAudioContext;let ctx;
+  try{ctx=new AC({sampleRate:16000});}catch(e){ctx=new AC();}
+  const ab=await ctx.decodeAudioData(await file.arrayBuffer());let d=ab.getChannelData(0);
+  if(ab.numberOfChannels>1){const r=ab.getChannelData(1),m=new Float32Array(d.length);for(let i=0;i<d.length;i++)m[i]=(d[i]+r[i])/2;d=m;}
+  if(ab.sampleRate!==16000){const oc=new OfflineAudioContext(1,Math.ceil(d.length*16000/ab.sampleRate),16000),b=oc.createBuffer(1,d.length,ab.sampleRate);
+    b.copyToChannel(d,0);const sr=oc.createBufferSource();sr.buffer=b;sr.connect(oc.destination);sr.start();d=(await oc.startRendering()).getChannelData(0);}
+  ctx.close();return d;}
+const ASR={};
+async function getAsr(m,wordLevel){
+  const key=m+wordLevel;if(ASR[key])return ASR[key];
+  const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0');
+  const id='onnx-community/whisper-'+m+(wordLevel?'_timestamped':'');
+  const cb=p=>{if(p.status==='progress')wst('मॉडल डाउनलोड: '+Math.round(p.progress||0)+'%');};
+  let a=null;
+  if(navigator.gpu){try{a=await pipeline('automatic-speech-recognition',id,{device:'webgpu',dtype:{encoder_model:'fp32',decoder_model_merged:'q4'},progress_callback:cb});}catch(e){a=null;}}
+  if(!a)a=await pipeline('automatic-speech-recognition',id,{device:'wasm',dtype:'q8',progress_callback:cb});
+  return ASR[key]=a;}
+function toCues(chunks,word){
+  if(!word)return chunks.filter(c=>c.text&&c.text.trim()).map(c=>({s:c.timestamp[0]*1000,e:(c.timestamp[1]??c.timestamp[0]+2)*1000,x:c.text.trim()}));
+  const ws=chunks.map(c=>({x:c.text.trim(),s:c.timestamp[0]*1000,e:(c.timestamp[1]??c.timestamp[0]+.4)*1000})).filter(w=>w.x),cues=[];let cur=null;
+  ws.forEach(w=>{if(!cur||w.s-cur.e>700||cur.w.length>=10||/[.?!।]$/.test(cur.w[cur.w.length-1].x)){cur={w:[],s:w.s,e:w.e,x:''};cues.push(cur);}cur.w.push(w);cur.e=w.e;});
+  cues.forEach(c=>c.x=c.w.map(w=>w.x).join(' '));return cues;}
+$('wgo').onclick=async()=>{
+  if(!vFile){toast('पहले 🎞️ से वीडियो चुनो',3000);return;}
+  const m=$('wm').value,lang=$('wl').value;
+  try{
+    wst('वीडियो से आवाज़ निकाल रहा हूँ…');const a=await monoAudio(vFile);
+    wst('मॉडल लोड हो रहा है…');let word=true,asr;
+    try{asr=await getAsr(m,true);}catch(e){word=false;asr=await getAsr(m,false);}
+    wst('आवाज़ सुन रहा हूँ ('+Math.round(a.length/16000)+' सेकंड की ऑडियो)। थोड़ा समय लगेगा…');
+    const o={return_timestamps:word?'word':true,chunk_length_s:30,stride_length_s:5,task:'transcribe'};if(lang)o.language=lang;
+    const r=await asr(a,o);CUES=toCues(r.chunks||[],word);
+    if(!CUES.length){wst('कोई आवाज़ नहीं मिली।');return;}
+    $('cm').checked=true;$('cinfo').textContent=CUES.length+' कैप्शन तैयार (ऑटो)';
+    await useFont(S.fi);restart();wst('हो गया ✅ '+CUES.length+' वाक्य'+(word?'':' (शब्द-स्तर टाइमिंग नहीं मिली, वाक्य-स्तर लगाई)')+'। कैप्शन देखने के लिए स्क्रीन पर टैप करो।');
+  }catch(e){wst('दिक्कत आई: '+(e&&e.message?e.message:e));}
+};
+$('wsrt').onclick=()=>{if(!CUES.length){toast('पहले कैप्शन बनाओ',2500);return;}
+  const f=ms=>{const h=Math.floor(ms/3600000),mi=Math.floor(ms%3600000/60000),se=Math.floor(ms%60000/1000),m3=Math.floor(ms%1000);return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')+':'+String(se).padStart(2,'0')+','+String(m3).padStart(3,'0');};
+  const t=CUES.map((c,i)=>(i+1)+'\n'+f(c.s)+' --> '+f(c.e)+'\n'+c.x+'\n').join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='captions.srt';a.click();};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+useFont(0).then(()=>{restart();tick();});
+</script>
+</body>
+</html>
